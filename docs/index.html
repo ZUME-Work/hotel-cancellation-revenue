@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hotel Revenue Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: institutional research report: sober, exact, finding first.
+   IDEA: a revenue-management board pack page: booked vs what actually stayed.
+   PICTURE: monthly booked vs realized revenue, gap shaded as revenue lost to cancellation.
+   COLOUR and TYPE: white, graphite ink, one deep finance blue, muted red for loss. IBM Plex Sans.
+   LAYOUT: report bar, title + filter, KPI strip with YoY, chart beside findings, then lead time and channel table. */
+
+/* ===== THEME TOKENS: change these to restyle the whole dashboard ===== */
+:root{
+  color-scheme:light dark;
+  --bg:      light-dark(#ffffff,#111418);
+  --panel:   light-dark(#f6f7f9,#171b20);
+  --ink:     light-dark(#111827,#e8ebef);
+  --muted:   light-dark(#5b6472,#98a1ad);
+  --line:    light-dark(#e3e6ea,#2a2f36);
+  --booked:  light-dark(#b9c1cc,#4b5563);
+  --realized:light-dark(#1f4e79,#6ea8dc);
+  --lost:    light-dark(#b42318,#f0705f);
+  --up:      light-dark(#1f7a4d,#5cc98f);
+  --font:'IBM Plex Sans',system-ui,sans-serif;
+  --radius:4px;
+}
+/* ==================================================================== */
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--font);overflow-x:clip;font-variant-numeric:tabular-nums}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px}
+.bar0{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 24px;padding:14px 0;border-bottom:1px solid var(--ink);font-size:13px;color:var(--muted)}
+.bar0 b{color:var(--ink);font-weight:600;font-size:14px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 20px}
+header{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end;padding:26px 0 20px}
+h1{font-size:clamp(26px,3.4vw,38px);line-height:1.1;margin:0;font-weight:600;text-wrap:balance;max-width:24ch;letter-spacing:-.01em}
+h2{font-size:16px;margin:0;font-weight:600}
+.sub{color:var(--muted);font-size:13px;margin:2px 0 14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius)}
+.seg button{font:500 14px var(--font);color:var(--muted);background:var(--bg);border:0;border-left:1px solid var(--line);padding:0 14px;min-height:40px;cursor:pointer}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible{outline:2px solid var(--realized);outline-offset:2px}
+nav.tabs{display:flex;flex-wrap:wrap;gap:22px;font-size:14px;margin-bottom:2px}
+nav.tabs a{color:var(--muted);text-decoration:none;padding:10px 0;border-bottom:2px solid transparent}
+nav.tabs a.on{color:var(--ink);border-color:var(--realized);font-weight:500}
+nav.tabs a.soon{pointer-events:none;opacity:.5}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:28px}
+.kpi{padding:16px 16px 16px 0}
+.kpi+.kpi{padding-left:16px;border-left:1px solid var(--line)}
+.kpi .l{color:var(--muted);font-size:13px}
+.kpi .v{font-size:clamp(22px,2.4vw,28px);font-weight:600;line-height:1.25;white-space:nowrap}
+.kpi .n{font-size:13px;color:var(--muted);white-space:nowrap}
+.d.good{color:var(--up)}.d.bad{color:var(--lost)}
+.main{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:28px}
+.fig{position:relative;min-height:330px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--muted);margin:0 0 6px}
+.legend i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:3px}
+.find{background:var(--panel);padding:18px 20px;border-top:2px solid var(--realized)}
+.find ol{margin:12px 0 0;padding-left:20px;display:grid;gap:12px;font-size:14px}
+.find li::marker{color:var(--muted);font-weight:600}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px;margin-top:32px;padding-top:24px;border-top:1px solid var(--line)}
+.rows{display:grid;gap:11px}
+.row .t{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:3px}
+.row .t b{font-weight:500}.row .t span{color:var(--muted);white-space:nowrap}
+.hb{display:flex;height:12px}.hb>div{height:100%}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-weight:500;color:var(--muted);text-align:right;padding:6px 8px;border-bottom:1px solid var(--ink);white-space:nowrap}
+td{padding:8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+.scroll{overflow-x:auto}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;padding:8px 10px;border-radius:var(--radius);white-space:nowrap;opacity:0;transition:opacity .12s}
+footer{color:var(--muted);font-size:12px;margin-top:32px;border-top:1px solid var(--line);padding-top:12px}
+footer a{color:inherit}
+[hidden]{display:none!important}
+.rng{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:4px 0 18px;font-size:14px}
+.rng input{width:min(360px,100%);accent-color:var(--realized);height:32px}
+.rng output{font-weight:600;min-width:3ch}
+.note{font-size:14px;color:var(--muted);max-width:70ch}
+.note b{color:var(--ink);font-weight:600}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi,.kpi+.kpi{padding:14px 12px 14px 0;border-left:0;border-bottom:1px solid var(--line)}.main,.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.tip{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar0">
+    <b>Hotel Revenue Performance</b>
+    <div class="meta"><span>Period: Jul 2015 – Aug 2017</span><span>Source: Hotel Booking Demand (2019)</span><span>Prepared by Patanin K.</span></div>
+  </div>
+  <nav class="tabs" aria-label="Dashboard pages">
+    <a href="#overview" data-p="overview">Overview</a>
+    <a href="#risk" data-p="risk">Cancellation risk</a>
+    <a href="#deposit" data-p="deposit">Deposit policy</a>
+  </nav>
+  <header>
+    <h1 id="title">Loading…</h1>
+    <div class="seg" id="hsel" role="group" aria-label="Hotel">
+      <button data-h="All">Both hotels</button>
+      <button data-h="City Hotel">City Hotel</button>
+      <button data-h="Resort Hotel">Resort Hotel</button>
+    </div>
+  </header>
+
+  <div id="pg-overview">
+  <section class="kpis" id="kpis" aria-label="Key figures"></section>
+
+  <div class="main">
+    <section>
+      <h2>Booked vs realized revenue, by arrival month</h2>
+      <p class="sub">EUR. Shaded area is revenue lost to cancellation.</p>
+      <div class="legend"><span><i style="background:var(--booked)"></i>Booked</span><span><i style="background:var(--realized)"></i>Realized</span><span><i style="background:var(--lost);height:10px;opacity:.3;vertical-align:-1px"></i>Lost</span></div>
+      <div class="fig"><svg id="mainSvg" role="img" aria-label="Monthly booked and realized revenue"></svg><div class="tip" id="tip"></div></div>
+    </section>
+    <aside class="find">
+      <h2>Key findings</h2>
+      <ol id="finds"></ol>
+    </aside>
+  </div>
+
+  <div class="grid2">
+    <section>
+      <h2>Revenue per room by lead time</h2>
+      <p class="sub">Realized (blue) vs booked, with cancellation rate.</p>
+      <div class="rows" id="lead"></div>
+    </section>
+    <section>
+      <h2>Performance by market segment</h2>
+      <p class="sub">Segments with 100+ bookings. Revenue in EUR.</p>
+      <div class="scroll"><table><thead><tr><th>Segment</th><th>Bookings</th><th>Cancel rate</th><th>Realized</th><th>Lost</th><th>Kept</th></tr></thead><tbody id="segs"></tbody></table></div>
+    </section>
+  </div>
+
+  </div>
+
+  <div id="pg-risk" hidden>
+    <section class="kpis" id="rk"></section>
+    <div class="main">
+      <section>
+        <h2>Predicted vs actual cancellation rate, by risk decile</h2>
+        <p class="sub">Out-of-time test on Jan–Aug 2017 booking records. Decile 10 = riskiest.</p>
+        <div class="legend"><span><i style="background:var(--booked);height:10px;vertical-align:-1px"></i>Predicted</span><span><i style="background:var(--realized);height:10px;vertical-align:-1px"></i>Actual</span></div>
+        <div class="fig"><svg id="decSvg" role="img" aria-label="Predicted and actual cancellation by decile"></svg></div>
+      </section>
+      <aside class="find">
+        <h2>How to read this</h2>
+        <ol id="rfind"></ol>
+      </aside>
+    </div>
+    <div class="grid2">
+      <section>
+        <h2>Strongest cancellation signals</h2>
+        <p class="sub">Logistic regression coefficients. Red raises cancellation risk, blue lowers it.</p>
+        <div class="rows" id="drv"></div>
+      </section>
+      <section>
+        <h2>Model notes</h2>
+        <p class="note" id="mnote"></p>
+      </section>
+    </div>
+  </div>
+
+  <div id="pg-deposit" hidden>
+    <section class="kpis" id="dk"></section>
+    <div class="main">
+      <section>
+        <h2>Net revenue impact of a first-night deposit vs walk-away rate</h2>
+        <p class="sub">Deposit applied to 10% of No Deposit bookings, Jan–Aug 2017. Assumes no change in cancellation behaviour. EUR.</p>
+        <div class="rng"><label for="wa">Guests who walk away instead of paying</label><input id="wa" type="range" min="0" max="50" step="2" value="10"><output id="wao">10%</output></div>
+        <div class="legend"><span><i style="background:var(--realized)"></i>Targeted (top risk)</span><span><i style="background:var(--booked)"></i>Random 10%</span></div>
+        <div class="fig"><svg id="simSvg" role="img" aria-label="Deposit policy gain by walk-away rate"></svg></div>
+      </section>
+      <aside class="find">
+        <h2>Recommendation</h2>
+        <ol id="dfind"></ol>
+      </aside>
+    </div>
+    <div class="grid2">
+      <section>
+        <h2>How the simulation works</h2>
+        <p class="note">Each targeted booking must pay one night up front. If it would have cancelled, the hotel keeps that night (ADR). A share of targeted guests (the walk-away rate) leave instead; if they would have stayed, the hotel loses their full stay. Walk-away is assumed independent of cancellation.</p>
+      </section>
+      <section>
+        <h2>Before rollout</h2>
+        <p class="note">Run it as an A/B test across properties, track checkout conversion as the early signal for walk-away, and retrain the risk model regularly because the cancellation rate keeps drifting upward.</p>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    Realized revenue = ADR × nights × (1 − cancelled); booked revenue is the same before cancellations. Year-over-year compares Jan–Aug 2017 with Jan–Aug 2016.
+    Data: Antonio, Almeida &amp; Nunes (2019), 119,390 bookings at two hotels in Portugal. ·
+    <a href="https://github.com/ZUME-Work/hotel-cancellation-revenue">Methodology and code on GitHub</a>
+  </footer>
+</div>
+<script>
+{
+const D={"City Hotel":{"k":79330,"b":25279469.96,"r":14394410.18,"c":0.417,"adr":105.746,"month":[["2015-07",261598,79646,0.672,1398],["2015-08",522376,285197,0.497,2480],["2015-09",1028107,588545,0.437,3529],["2015-10",804850,521370,0.39,3386],["2015-11",268262,191228,0.244,1235],["2015-12",406515,228337,0.404,1654],["2016-01",289913,175232,0.321,1364],["2016-02",546769,319089,0.392,2371],["2016-03",850509,510578,0.364,3046],["2016-04",1040017,579055,0.432,3561],["2016-05",1136172,692585,0.391,3676],["2016-06",1177871,634282,0.438,3923],["2016-07",1128825,744095,0.333,3131],["2016-08",1298808,807475,0.369,3378],["2016-09",1315658,770776,0.405,3871],["2016-10",1316507,719643,0.461,4219],["2016-11",899939,496215,0.436,3122],["2016-12",788592,413103,0.433,2478],["2017-01",665747,352701,0.44,2372],["2017-02",743410,449798,0.374,2594],["2017-03",976366,586024,0.375,3412],["2017-04",1537325,790842,0.491,3919],["2017-05",1755950,877038,0.487,4556],["2017-06",1592893,833587,0.455,3971],["2017-07",1456022,862537,0.372,3559],["2017-08",1470467,885430,0.359,3125]],"lead":[["0-7d",2396001,2044537,0.122,10808],["8-30d",4145457,2663101,0.309,12554],["31-90d",7000754,4114590,0.399,20797],["91-180d",6827623,3579911,0.48,18223],["181-365d",4409978,1785313,0.627,14244],["365d+",499658,206960,0.711,2704]],"seg":[["Online TA",8762544,6222701,0.374,38748],["Offline TA/TO",2554041,1921161,0.428,16747],["Direct",1657750,464781,0.173,6093],["Groups",980788,2141203,0.689,13975],["Corporate",365675,118393,0.215,2986],["Aviation",70868,16578,0.219,237],["Complementary",2743,195,0.118,542]],"yoy":{"p":{"b":7468884,"r":4462391,"k":24450,"c":0.3869},"c":{"b":10198180,"r":5637957,"k":27508,"c":0.4249}}},"Resort Hotel":{"k":40060,"b":17444027.57,"r":11601850.23,"c":0.278,"adr":90.789,"month":[["2015-07",885264,678694,0.232,1378],["2015-08",1176179,852455,0.26,1409],["2015-09",638048,466076,0.348,1585],["2015-10",365356,263345,0.262,1571],["2015-11",194727,155481,0.167,1105],["2015-12",266834,201184,0.241,1266],["2016-01",113782,89289,0.135,884],["2016-02",241456,165082,0.268,1520],["2016-03",376418,256760,0.208,1778],["2016-04",482967,317536,0.28,1867],["2016-05",519568,380692,0.266,1802],["2016-06",720614,510518,0.275,1369],["2016-07",1179068,780925,0.316,1441],["2016-08",1598727,1001850,0.343,1685],["2016-09",750103,518866,0.299,1523],["2016-10",522837,352458,0.286,1984],["2016-11",237228,192629,0.207,1332],["2016-12",338252,244767,0.236,1382],["2017-01",203636,159455,0.157,1309],["2017-02",287337,213573,0.245,1583],["2017-03",435927,298737,0.253,1558],["2017-04",650157,412424,0.308,1742],["2017-05",696436,444898,0.31,1757],["2017-06",1008009,604904,0.376,1676],["2017-07",1676937,954501,0.376,1754],["2017-08",1878160,1084751,0.385,1800]],"lead":[["0-7d",1346882,1248921,0.065,8938],["8-30d",2239882,1676441,0.219,6406],["31-90d",4334415,2894016,0.324,8756],["91-180d",5073265,3190807,0.374,8216],["181-365d",4305470,2510688,0.413,7300],["365d+",144115,80977,0.466,444]],"seg":[["Online TA",4951858,4004945,0.352,17729],["Offline TA/TO",3105513,571198,0.152,7472],["Direct",2441868,528628,0.135,6513],["Groups",888304,659341,0.424,5836],["Corporate",212237,77990,0.152,2309],["Complementary",2070,75,0.164,201]],"yoy":{"p":{"b":5232600,"r":3502652,"k":12346,"c":0.268},"c":{"b":6836599,"r":4173243,"k":13179,"c":0.3074}}},"All":{"k":119390,"b":42723497.53,"r":25996260.41,"c":0.37,"adr":99.988,"month":[["2015-07",1146862,758340,0.454,2776],["2015-08",1698555,1137653,0.411,3889],["2015-09",1666155,1054621,0.409,5114],["2015-10",1170206,784715,0.349,4957],["2015-11",462989,346709,0.208,2340],["2015-12",673349,429522,0.333,2920],["2016-01",403695,264521,0.248,2248],["2016-02",788225,484171,0.344,3891],["2016-03",1226928,767337,0.306,4824],["2016-04",1522984,896591,0.38,5428],["2016-05",1655740,1073278,0.35,5478],["2016-06",1898485,1144800,0.396,5292],["2016-07",2307893,1525019,0.328,4572],["2016-08",2897536,1809325,0.36,5063],["2016-09",2065762,1289643,0.375,5394],["2016-10",1839343,1072102,0.405,6203],["2016-11",1137167,688843,0.367,4454],["2016-12",1126844,657871,0.362,3860],["2017-01",869383,512155,0.34,3681],["2017-02",1030747,663371,0.325,4177],["2017-03",1412293,884761,0.336,4970],["2017-04",2187482,1203266,0.435,5661],["2017-05",2452386,1321936,0.438,6313],["2017-06",2600902,1438491,0.432,5647],["2017-07",3132959,1817038,0.373,5313],["2017-08",3348627,1970182,0.369,4925]],"lead":[["0-7d",3742883,3293458,0.096,19746],["8-30d",6385339,4339542,0.279,18960],["31-90d",11335169,7008606,0.377,29553],["91-180d",11900887,6770718,0.447,26439],["181-365d",8715448,4296001,0.555,21544],["365d+",643772,287936,0.677,3148]],"seg":[["Online TA",13714401,10227646,0.367,56477],["Offline TA/TO",5659555,2492358,0.343,24219],["Direct",4099619,993410,0.153,12606],["Groups",1869093,2800544,0.611,19811],["Corporate",577912,196383,0.187,5295],["Aviation",70868,16578,0.219,237],["Complementary",4813,270,0.131,743]],"yoy":{"p":{"b":12701486,"r":7965042,"k":36796,"c":0.347},"c":{"b":17034779,"r":9811200,"k":40687,"c":0.387}}}},M={"auc_gb":0.77,"auc_lr":0.754,"top":0.7070000000000001,"ntest":31529,"ntrain":55103,"train_rate":0.252,"test_rate":0.32,"dec":[[1,0.033,0.042,3153],[2,0.071,0.096,3153],[3,0.105,0.154,3153],[4,0.14,0.21,3153],[5,0.183,0.262,3153],[6,0.22699999999999998,0.307,3152],[7,0.278,0.368,3153],[8,0.401,0.45,3153],[9,0.64,0.609,3153],[10,0.7979999999999999,0.7070000000000001,3153]],"sim":{"w":[0.0,0.02,0.04,0.06,0.08,0.1,0.12,0.14,0.16,0.18,0.2,0.22,0.24,0.26,0.28,0.3,0.32,0.34,0.36,0.38,0.4,0.42,0.44,0.46,0.48,0.5],"tg":[386781,366171,345562,324952,304342,283733,263123,242513,221904,201294,180684,160075,139465,118855,98245,77636,57026,36416,15807,-4803,-25413,-46022,-66632,-87242,-107851,-128461],"rd":[146904,124053,101202,78352,55501,32650,9799,-13052,-35902,-58753,-81604,-104455,-127306,-150156,-173007,-195858,-218709,-241560,-264410,-287261,-310112,-332963,-355814,-378664,-401515,-424366],"k":3116,"c25":713355},"coef":[["cat__deposit_type_Non Refund",2.047],["cat__deposit_type_Refundable",-1.346],["cat__deposit_type_No Deposit",-1.066],["cat__market_segment_Offline TA/TO",-1.04],["num__previous_cancellations",0.804],["num__total_of_special_requests",-0.609],["cat__market_segment_Online TA",0.569],["cat__market_segment_Groups",-0.538],["num__previous_bookings_not_canceled",-0.536],["cat__has_company_True",-0.467],["cat__customer_type_Transient",0.402],["num__lead_time",0.373],["cat__market_segment_Aviation",0.359],["cat__market_segment_Complementary",0.34],["cat__hotel_Resort Hotel",-0.306]],"dq":{"total_rows":119390,"exact_duplicate_rows":31994,"zero_guests (adults+children+babies=0)":180,"zero_nights":715,"adr_negative":1,"adr_zero":1959,"adr_gt_1000":1,"children_null":4,"country_null":488,"agent_null":16340,"company_null":112593,"market_segment_undefined":2,"distribution_channel_undefined":5,"canceled":44224,"leak_status_mismatch_target":0}};
+const $=s=>document.querySelector(s);
+const eur=v=>v>=1e6?'€'+(v/1e6).toFixed(1)+'M':v>=1e3?'€'+Math.round(v/1e3)+'K':'€'+Math.round(v);
+const pct=v=>(v*100).toFixed(1)+'%';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const ml=ym=>MO[+ym.slice(5)-1]+' '+ym.slice(2,4);
+let H='All';
+try{const s=localStorage.getItem('hotelPick');if(D[s])H=s}catch(e){}
+const delta=(v,goodUp,fmt)=>{const cls=(v>0)===goodUp?'good':'bad';return `<span class="d ${v===0?'':cls}">${v>0?'▲':'▼'} ${fmt(Math.abs(v))}</span>`};
+
+function kpis(d){
+  const p=d.yoy.p,c=d.yoy.c;
+  const keptD=(c.r/c.b-p.r/p.b)*100,canD=(c.c-p.c)*100,realD=(c.r/p.r-1)*100,lostD=((c.b-c.r)/(p.b-p.r)-1)*100;
+  const pp=x=>x.toFixed(1)+' pp',pc=x=>x.toFixed(0)+'%';
+  const k=[
+    ['Revenue kept',pct(d.r/d.b),delta(keptD,true,pp)+' YoY'],
+    ['Realized revenue',eur(d.r),delta(realD,true,pc)+' YoY'],
+    ['Lost to cancellation',eur(d.b-d.r),delta(lostD,false,pc)+' YoY'],
+    ['Cancellation rate',pct(d.c),delta(canD,false,pp)+' YoY'],
+    ['Realized ADR',eur(d.adr),esc(d.k.toLocaleString())+' bookings']];
+  $('#kpis').innerHTML=k.map(x=>`<div class="kpi"><div class="l">${x[0]}</div><div class="v">${esc(x[1])}</div><div class="n">${x[2]}</div></div>`).join('');
+}
+function finds(d){
+  const R=d.seg.reduce((a,s)=>a+s[1],0),L=d.seg.reduce((a,s)=>a+s[2],0),top=d.seg[0];
+  const l0=d.lead[0],l1=d.lead[d.lead.length-1];
+  const best=d.lead.reduce((a,x)=>x[2]/x[4]>a[2]/a[4]?x:a);
+  const p=d.yoy.p,c=d.yoy.c;
+  const f=[
+    `Only ${Math.round(d.r/d.b*100)}% of booked revenue was realized; ${eur(d.b-d.r)} was lost to cancellations.`,
+    `${top[0]} brings ${Math.round(top[1]/R*100)}% of realized revenue but ${Math.round(top[2]/L*100)}% of revenue lost.`,
+    `Cancellation climbs from ${Math.round(l0[3]*100)}% (${l0[0]}) to ${Math.round(l1[3]*100)}% (${l1[0]}) of lead time; realized revenue per room peaks at ${best[0]}.`,
+    `Jan–Aug 2017 cancellations rose to ${pct(c.c)} from ${pct(p.c)} a year earlier, so booked revenue grew faster than realized revenue.`];
+  $('#finds').innerHTML=f.map(t=>`<li>${esc(t)}</li>`).join('');
+}
+function lead(d){
+  const mx=Math.max(...d.lead.map(x=>x[1]/x[4]));
+  $('#lead').innerHTML=d.lead.map(([l,b,r,c,k])=>{const bp=b/k,rp=r/k;
+    return `<div class="row"><div class="t"><b>${esc(l)}</b><span>${eur(rp)} / ${eur(bp)} · ${Math.round(c*100)}% cancel</span></div>
+    <div class="hb"><div style="width:${rp/mx*100}%;background:var(--realized)"></div><div style="width:${(bp-rp)/mx*100}%;background:var(--booked)"></div></div></div>`}).join('');
+}
+function segs(d){
+  $('#segs').innerHTML=d.seg.map(([s,r,l,c,k])=>`<tr><td>${esc(s)}</td><td>${k.toLocaleString()}</td><td>${pct(c)}</td><td>${eur(r)}</td><td>${eur(l)}</td><td>${Math.round(r/(r+l)*100)}%</td></tr>`).join('');
+}
+const svg=$('#mainSvg'),tip=$('#tip');
+function drawMain(){
+  const d=D[H],m=d.month,W=svg.clientWidth,Ht=svg.clientHeight;if(!W)return;
+  const narrow=W<520,p={l:narrow?44:54,r:8,t:8,b:26},iw=W-p.l-p.r,ih=Ht-p.t-p.b;
+  const mx=Math.max(...m.map(x=>x[1]))*1.08;
+  const x=i=>p.l+i*iw/(m.length-1),y=v=>p.t+ih-v/mx*ih;
+  const ln=j=>m.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+','+y(v[j]).toFixed(1)).join('');
+  const gap=ln(1)+m.slice().reverse().map((v,i)=>'L'+x(m.length-1-i).toFixed(1)+','+y(v[2]).toFixed(1)).join('')+'Z';
+  let g='';const step=mx>4e6?1e6:mx>1.5e6?5e5:2e5;
+  for(let v=0;v<=mx;v+=step)g+=`<line x1="${p.l}" x2="${W-p.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${p.l-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${eur(v)}</text>`;
+  const every=narrow?6:3;
+  m.forEach((v,i)=>{if(i%every===0)g+=`<text x="${x(i)}" y="${Ht-6}" text-anchor="middle" font-size="11" fill="var(--muted)">${ml(v[0])}</text>`});
+  svg.innerHTML=g+`<line x1="${p.l}" x2="${W-p.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--ink)"/><path d="${gap}" fill="var(--lost)" opacity=".14"/><path d="${ln(1)}" fill="none" stroke="var(--booked)" stroke-width="2"/><path d="${ln(2)}" fill="none" stroke="var(--realized)" stroke-width="2.25"/><line id="hov" y1="${p.t}" y2="${p.t+ih}" stroke="var(--muted)" stroke-dasharray="3 3" opacity="0"/>`;
+  svg.onmousemove=e=>{
+    const r=svg.getBoundingClientRect(),i=Math.max(0,Math.min(m.length-1,Math.round((e.clientX-r.left-p.l)/iw*(m.length-1)))),v=m[i];
+    const h=svg.querySelector('#hov');h.setAttribute('x1',x(i));h.setAttribute('x2',x(i));h.setAttribute('opacity',1);
+    tip.textContent='';[ml(v[0]),'Booked '+eur(v[1]),'Realized '+eur(v[2]),'Kept '+Math.round(v[2]/v[1]*100)+'% · cancel '+Math.round(v[3]*100)+'%'].forEach((t,j)=>{const s=document.createElement('div');s.textContent=t;if(!j)s.style.fontWeight=600;tip.appendChild(s)});
+    tip.style.opacity=1;tip.style.left=Math.min(x(i)+12,W-tip.offsetWidth-4)+'px';tip.style.top=p.t+'px';
+  };
+  svg.onmouseleave=()=>{tip.style.opacity=0;const h=svg.querySelector('#hov');if(h)h.setAttribute('opacity',0)};
+}
+const roMain=new ResizeObserver(drawMain);roMain.observe(svg);
+function render(){
+  const d=D[H];
+  $('#title').textContent=(H==='All'?'The two hotels keep':'The '+H+' keeps')+' only '+Math.round(d.r/d.b*100)+'% of the revenue '+(H==='All'?'they book':'it books');
+  kpis(d);finds(d);lead(d);segs(d);drawMain();
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.h===H));
+}
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{H=b.dataset.h;try{localStorage.setItem('hotelPick',H)}catch(e){}render()}));
+const pp1=v=>(v*100).toFixed(1)+'%';
+const sgn=v=>(v<0?'−':'+')+eur(Math.abs(v));
+function strip(id,k){$(id).innerHTML=k.map(x=>`<div class="kpi"><div class="l">${esc(x[0])}</div><div class="v">${esc(x[1])}</div><div class="n">${esc(x[2])}</div></div>`).join('')}
+function risk(){
+  const top=M.dec[M.dec.length-1],low=M.dec[0];
+  strip('#rk',[['Model AUC',M.auc_gb.toFixed(3),'gradient boosting, 2017 test'],['Baseline AUC',M.auc_lr.toFixed(3),'logistic regression'],['Top-decile cancel rate',pp1(M.top),'vs '+pp1(M.test_rate)+' overall'],['Lowest decile',pp1(low[2]),'cancel rate'],['Test bookings',M.ntest.toLocaleString(),'Jan–Aug 2017 arrivals']]);
+  $('#rfind').innerHTML=[`The riskiest 10% of bookings cancel at ${pp1(M.top)}; the safest 10% at ${pp1(low[2])}.`,
+   `The cancel rate drifted up from ${pp1(M.train_rate)} in training to ${pp1(M.test_rate)} in 2017, so the middle deciles are under-predicted by 5–8 points.`,
+   `Use the score to rank bookings, not as an exact probability, and retrain it regularly.`].map(x=>`<li>${esc(x)}</li>`).join('');
+  const nice=f=>f.replace(/^(cat|num)__/,'').replace('deposit_type_','Deposit: ').replace('market_segment_','Segment: ').replace('customer_type_','Customer: ').replace('hotel_','').replace('has_company_True','Booked via company').replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());
+  const cm=Math.max(...M.coef.map(c=>Math.abs(c[1])));
+  $("#drv").innerHTML=M.coef.slice(0,10).map(([f,c])=>`<div class="row"><div class="t"><b>${esc(nice(f))}</b><span>${c>0?'+':'−'}${Math.abs(c).toFixed(2)}</span></div><div class="hb" style="background:var(--line)"><div style="width:${Math.abs(c)/cm*100}%;background:${c>0?'var(--lost)':'var(--realized)'}"></div></div></div>`).join('');
+  $('#mnote').innerHTML=`<b>Validation:</b> trained on ${M.ntrain.toLocaleString()} booking records (arrivals to 2016) and tested on ${M.ntest.toLocaleString()} records from Jan–Aug 2017, so no future information leaks into training.<br><br><b>Data quality:</b> ${M.dq.exact_duplicate_rows.toLocaleString()} of ${M.dq.total_rows.toLocaleString()} rows are exact duplicates, mostly group and agency blocks, so the model is trained on booking records rather than rooms. ${M.dq.adr_zero.toLocaleString()} rows have zero ADR and ${M.dq.zero_nights.toLocaleString()} have zero nights.`;
+  drawDec();
+}
+const decSvg=$('#decSvg');
+function drawDec(){
+  const W=decSvg.clientWidth,Ht=decSvg.clientHeight;if(!W)return;
+  const p={l:40,r:8,t:8,b:30},iw=W-p.l-p.r,ih=Ht-p.t-p.b,n=M.dec.length,bw=iw/n;
+  const y=v=>p.t+ih-v*ih;let g='';
+  for(let v=0;v<=1;v+=.25)g+=`<line x1="${p.l}" x2="${W-p.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${p.l-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${v*100}%</text>`;
+  M.dec.forEach(([dd,pr,ac],i)=>{const x0=p.l+i*bw+bw*.15,w=bw*.35;
+    g+=`<rect x="${x0}" y="${y(pr)}" width="${w}" height="${y(0)-y(pr)}" fill="var(--booked)"/><rect x="${x0+w}" y="${y(ac)}" width="${w}" height="${y(0)-y(ac)}" fill="var(--realized)"/><text x="${x0+w}" y="${Ht-10}" text-anchor="middle" font-size="11" fill="var(--muted)">${dd}</text>`});
+  decSvg.innerHTML=g+`<line x1="${p.l}" x2="${W-p.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--ink)"/>`;
+}
+const roDec=new ResizeObserver(drawDec);roDec.observe(decSvg);
+const S=M.sim,simSvg=$('#simSvg');
+const be=a=>{for(let i=1;i<a.length;i++)if(a[i]<0){const t=a[i-1]/(a[i-1]-a[i]);return S.w[i-1]+t*(S.w[i]-S.w[i-1])}return null};
+function deposit(){
+  const w=+$('#wa').value,i=S.w.indexOf(w/100),bt=be(S.tg),br=be(S.rd);
+  $('#wao').textContent=w+'%';
+  strip('#dk',[['Targeted gain',sgn(S.tg[i]),'at '+w+'% walk-away'],['Random gain',sgn(S.rd[i]),'same 10% budget'],['Targeted break-even',bt?Math.round(bt*100)+'%':'—','walk-away rate'],['Random break-even',br?Math.round(br*100)+'%':'—','walk-away rate'],['Bookings targeted',S.k.toLocaleString(),'riskiest 10% of No Deposit']]);
+  $('#dfind').innerHTML=[`Targeting by risk earns ${sgn(S.tg[0])} with no walk-away, vs ${sgn(S.rd[0])} for a random 10%.`,
+   `Targeted deposits stay profitable until about ${Math.round(bt*100)}% of guests walk away; random targeting turns negative near ${Math.round(br*100)}%.`,
+   `If the deposit also makes guests who stay 25% less likely to cancel, the gain at 0% walk-away rises to ${sgn(S.c25)}.`,
+   `The walk-away rate is the unknown, so it must be measured in an A/B test.`,
+].map(x=>`<li>${esc(x)}</li>`).join('');
+  drawSim();
+}
+function drawSim(){
+  const W=simSvg.clientWidth,Ht=simSvg.clientHeight;if(!W)return;
+  const p={l:58,r:10,t:10,b:30},iw=W-p.l-p.r,ih=Ht-p.t-p.b,all=S.tg.concat(S.rd),hi=Math.max(...all)*1.1,lo=Math.min(...all)*1.1;
+  const x=w=>p.l+w/.5*iw,y=v=>p.t+(hi-v)/(hi-lo)*ih;let g='';
+  for(let v=Math.ceil(lo/1e5)*1e5;v<=hi;v+=1e5)g+=`<line x1="${p.l}" x2="${W-p.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${p.l-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${v<0?'−':''}${eur(Math.abs(v))}</text>`;
+  for(let w=0;w<=.5;w+=.1)g+=`<text x="${x(w)}" y="${Ht-10}" text-anchor="middle" font-size="11" fill="var(--muted)">${Math.round(w*100)}%</text>`;
+  const ln=a=>a.map((v,i)=>(i?'L':'M')+x(S.w[i]).toFixed(1)+','+y(v).toFixed(1)).join('');
+  const cw=+$('#wa').value/100,ci=S.w.indexOf(cw);
+  g+=`<line x1="${p.l}" x2="${W-p.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--ink)"/><path d="${ln(S.rd)}" fill="none" stroke="var(--booked)" stroke-width="2"/><path d="${ln(S.tg)}" fill="none" stroke="var(--realized)" stroke-width="2.25"/>`;
+  g+=`<line x1="${x(cw)}" x2="${x(cw)}" y1="${p.t}" y2="${p.t+ih}" stroke="var(--muted)" stroke-dasharray="3 3"/><circle cx="${x(cw)}" cy="${y(S.tg[ci])}" r="4" fill="var(--realized)"/><circle cx="${x(cw)}" cy="${y(S.rd[ci])}" r="4" fill="var(--booked)"/>`;
+  simSvg.innerHTML=g;
+}
+const roSim=new ResizeObserver(drawSim);roSim.observe(simSvg);
+$('#wa').addEventListener('input',deposit);
+const PG=['overview','risk','deposit'];
+function route(){
+  const h=location.hash.slice(1),pg=PG.includes(h)?h:'overview';
+  PG.forEach(n=>$('#pg-'+n).hidden=n!==pg);
+  document.querySelectorAll('nav.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.p===pg));
+  $('#hsel').hidden=pg!=='overview';
+  if(pg==='overview')render();
+  if(pg==='risk'){$('#title').textContent='A risk score separates bookings that cancel 71% of the time from those that cancel 4%';risk()}
+  if(pg==='deposit'){$('#title').textContent='A deposit on the riskiest 10% of bookings earns 2.6× more than a random one';deposit()}
+}
+window.addEventListener('hashchange',route);
+route();
+}
+</script>
+</body>
+</html>
