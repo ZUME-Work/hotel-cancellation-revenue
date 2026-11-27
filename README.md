@@ -1,5 +1,7 @@
 # Hotel Bookings: Which Bookings Actually Make Money After Cancellations?
 
+**Live dashboard:** https://zume-work.github.io/hotel-cancellation-revenue/
+
 ## TL;DR
 - **Question:** After cancellations are taken into account, which booking segments bring in the most realized revenue, and what policy should apply to high-risk bookings?
 - **Answer:** The City Hotel keeps only 57% of the revenue it books. A cancellation model trained on 2015–2016 picks out bookings on unseen 2017 data where 71% go on to cancel (vs 32% overall).
